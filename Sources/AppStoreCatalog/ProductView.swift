@@ -85,30 +85,13 @@ struct ProductView: View {
     }
 }
 
-#Preview {
-    let product = Product(name: "Great Product", details: "This is such a cool app, you would not believe how amazing it is. This app will rock your world! This is such a cool app, you would not believe how amazing it is. This app will rock your world! This is such a cool app, you would not believe how amazing it is. This app will rock your world!", identifier: "12345678", imageURL: URL(string: "https://picsum.photos/200")!)
-    ProductView(product: product)
+#Preview("Light") {
+    ProductView(product: PreviewData.product1)
         .environment(ViewModel())
+        .preferredColorScheme(.light)
 }
-
-fileprivate extension Image {
-    init(packageResource name: String, ofType type: String) {
-        #if canImport(UIKit)
-        guard let path = Bundle.module.path(forResource: name, ofType: type),
-              let image = UIImage(contentsOfFile: path) else {
-            self.init(name)
-            return
-        }
-        self.init(uiImage: image)
-        #elseif canImport(AppKit)
-        guard let path = Bundle.module.path(forResource: name, ofType: type),
-              let image = NSImage(contentsOfFile: path) else {
-            self.init(name)
-            return
-        }
-        self.init(nsImage: image)
-        #else
-        self.init(name)
-        #endif
-    }
+#Preview("Dark") {
+    ProductView(product: PreviewData.product1)
+        .environment(ViewModel())
+        .preferredColorScheme(.dark)
 }

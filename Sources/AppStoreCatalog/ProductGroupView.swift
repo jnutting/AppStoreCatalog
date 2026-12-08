@@ -32,11 +32,23 @@ struct ProductGroupView: View {
     }
 }
 
-#Preview {
-    let product1 = Product(name: "Great Product", details: "This is such a cool app, you would not believe how amazing it is. This app will rock your world! This is such a cool app, you would not believe how amazing it is. This app will rock your world! This is such a cool app, you would not believe how amazing it is. This app will rock your world!", identifier: "12345678", imageURL: URL(string: "https://picsum.photos/200")!)
-    let product2 = Product(name: "Great Product", details: "This is such a cool app, you would not believe how amazing it is. This app will rock your world! This is such a cool app, you would not believe how amazing it is. This app will rock your world! This is such a cool app, you would not believe how amazing it is. This app will rock your world!", identifier: "12345678x", imageURL: URL(string: "https://picsum.photos/200")!)
-
-    let group = ProductGroup(title: "Cool Group", products: [product1, product2])
-    ProductGroupView(group: group)
+#Preview("Portrait Light") {
+    ProductGroupView(group: PreviewData.productGroup)
         .environment(ViewModel())
+        .preferredColorScheme(.light)
+}
+#Preview("Landscape Light", traits: .landscapeLeft) {
+    ProductGroupView(group: PreviewData.productGroup)
+        .environment(ViewModel())
+        .preferredColorScheme(.light)
+}
+#Preview("Portrait Dark") {
+    ProductGroupView(group: PreviewData.productGroup)
+        .environment(ViewModel())
+        .preferredColorScheme(.dark)
+}
+#Preview("Landscape Dark", traits: .landscapeLeft) {
+    ProductGroupView(group: PreviewData.productGroup)
+        .environment(ViewModel())
+        .preferredColorScheme(.dark)
 }

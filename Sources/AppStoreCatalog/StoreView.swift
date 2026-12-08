@@ -72,11 +72,7 @@ class StoreViewController: PlatformViewController {
         storeController.loadProduct(withParameters: params) { success, error in
             if let error = error as? SKError {
                 Task { @MainActor in
-#if canImport(UIKit)
-                    self.dismiss(animated: true)
-#elseif canImport(AppKit)
-                    self.dismiss(self)
-#endif
+                    self.platformDismiss()
                     self.coordinator.productViewControllerDidFail(storeController, error: error)
                 }
             }
@@ -89,11 +85,19 @@ class StoreViewController: PlatformViewController {
         guard let storeController = storeController else { return }
         present(storeController, animated: true)
     }
+    
+    func platformDismiss() {
+        self.dismiss(animated: true)
+    }
 #elseif canImport(AppKit)
     override func viewDidAppear() {
         super.viewDidAppear()
         guard let storeController = storeController else { return }
         presentAsSheet(storeController)
+    }
+    
+    func platformDismiss() {
+        self.dismiss(self)
     }
 #endif
 }
