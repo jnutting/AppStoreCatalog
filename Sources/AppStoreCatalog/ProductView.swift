@@ -52,6 +52,7 @@ struct ProductView: View {
                     .cornerRadius(16)
                     
                     Text(product.details)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 
                 Group {
