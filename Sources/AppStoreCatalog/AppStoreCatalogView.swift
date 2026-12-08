@@ -16,9 +16,9 @@ import SwiftUI
 /**
  A view that shows the contents of an ``AppStoreCatalog`` in a vertically scrolling grid, and lets the user tap one to open a corresponding App Store page using StoreKit.
  
- On narrow screens such as an iPhone, `AppStoreCatalogView` will show a single-column grid, but the view will adapt to show more columns on wider screens.
+ On narrow screens such as an iPhone, `AppStoreCatalogView` will show a single-column grid, but the view will adapt to show more columns on wider screens, or in a wider Mac window.
 
- Depending on how this view is displayed in an app, it may or may not be desirable to have a floating close-button in the upper right corner to dismiss it. This can be enabled with the `enableCloseButton` parameter.
+ Depending on how this view is displayed in an app, it may or may not be desirable to have a close button to dismiss it. This can be enabled with the `enableCloseButton` parameter, which puts a close button in the toolbar. To provide that toolbar, the view wraps its content in a `NavigationStack`, so don't enable the close button when pushing this view onto an existing navigation stack (where the Back button serves that purpose anyway).
 
  If an optional ``ProductFailureHandler`` is passed to the initializer, it will be called if StoreKit can't successfully open a detail page for one of the identifiers in the given ``AppStoreCatalog``. You might use this to log an error remotely, in order to alert yourself to the problem.
  */
@@ -61,7 +61,7 @@ public struct AppStoreCatalogView: View {
     /// AppStoreCatalog initializer
     /// - Parameters:
     ///   - catalog: A valid instance of ``AppStoreCatalog``
-    ///   - enableCloseButton: Set this to `true` if the display should include a floating close-button.
+    ///   - enableCloseButton: Set this to `true` if the display should include a close button in the toolbar.
     ///   - productFailureHandler: An optional closure to call in case of an error occuring with StoreKit. This may be called multiple times; one time for each "cell" that generates an error when the user taps on it.
     public init(catalog: AppStoreCatalog,
                 enableCloseButton: Bool = false,
@@ -101,6 +101,7 @@ public struct AppStoreCatalogView: View {
         // Mac windows and sheets size themselves to the content's ideal size, which for a
         // ScrollView is tiny. Give the view a reasonable minimum and ideal size instead.
         .frame(minWidth: 360, idealWidth: 960, minHeight: 400, idealHeight: 700)
+        .macOSFittedSheetSizing()
 #endif
     }
 
@@ -192,6 +193,22 @@ public struct AppStoreCatalogView: View {
 #endif
     }
 }
+
+#if os(macOS)
+private extension View {
+    /// By default, macOS sheets use `.form` sizing, which fixes the width (at roughly
+    /// 470 points) regardless of the content's ideal width, leaving room for only one
+    /// column of products. Size the sheet to the content's ideal size instead. This has
+    /// no effect when the view isn't presented in a sheet.
+    @ViewBuilder func macOSFittedSheetSizing() -> some View {
+        if #available(macOS 15.0, *) {
+            presentationSizing(.fitted)
+        } else {
+            self
+        }
+    }
+}
+#endif
 
 #Preview("Portrait Light") {
     let catalog = try! AppStoreCatalog(data: PreviewData.jsonData)

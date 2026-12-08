@@ -8,8 +8,8 @@ AppStoreCatalog implements a GUI for displaying multiple App Store products in
 a scrolling grid. By tapping on a product, the user is taken to a page where
 they can see more info about the app, and optionally purchase it using
 `SKStoreProductViewController`. In a narrow space like an iPhone, the grid is
-shown as a single column. In a wider space such as an iPad, it will expand to
-more columns.
+shown as a single column. In a wider space such as an iPad or a Mac window, it
+will expand to more columns.
 
 This project is a SwiftUI rewrite/replacement of an older package called 
 [MultiProductViewer](https://github.com/jnutting/MultiProductViewer).
@@ -198,9 +198,13 @@ it will be called any time StoreKit fails to show a product page.
 ```
 
 It's also possible to choose whether or not `AppStoreCatalogView` will include a
-close button. This is not typically necessary for presentation within a Sheet,
-but is definitely useful for a full screen presentation. See the included
-example application for full usage details and examples.
+close button, using its `enableCloseButton` parameter. This is not typically
+necessary for presentation within a Sheet on iOS, but is definitely useful for a
+full screen presentation, and for a sheet on macOS (where it also responds to
+the Escape key). The button appears in the toolbar, so the view wraps itself in
+a `NavigationStack` to provide one; don't enable the close button if you push
+`AppStoreCatalogView` onto a navigation stack of your own. See the included
+example applications for full usage details and examples.
 
 Additional notes
 -----
@@ -215,7 +219,27 @@ Due to StoreKit limitations, every attempt to display a purchase page fails when
 running in the Simulator, so you'll see the failure message for every product.
 Run on a device to see it actually work.
 
-AppStoreCatalog builds and runs on macOS, but it doesn't seem to function quite
-correctly as of yet. This may be fixed in the future, but for now, consider the 
-macOS support here "experimental". Pull requests to improve this, or any other 
-aspect of this package, are welcome!
+### macOS
+
+AppStoreCatalog also works on macOS. The macOS support is newer and has seen
+less real-world use than iOS, so please report any problems you run into. Pull
+requests to improve this, or any other aspect of this package, are welcome!
+
+On macOS, clicking a product opens its App Store page in a separate, resizable
+window, rather than a sheet. That's because StoreKit's macOS product page has no
+close button of its own; the window's standard close button (or Command-W)
+returns the user to the catalog.
+
+The number of columns adapts to the width available, just as on iOS. When shown
+in a sheet, the catalog sizes the sheet to fit three columns on macOS 15 and
+later; on macOS 14, sheets use the system's default (narrower) width, which fits
+just one. Sheets can't be resized by the user, so if you want the columns to
+adapt as the user resizes, show `AppStoreCatalogView` in a window of its own
+instead, such as one from a `Window` or `WindowGroup` scene.
+
+**Sandboxed Mac apps must allow outgoing network connections**, or none of the
+product images will load (each product will show the placeholder image
+instead), and a remote catalog can't be fetched. In Xcode, select your app's
+target, go to **Signing & Capabilities > App Sandbox**, and check **Outgoing
+Connections (Client)**. This adds the `com.apple.security.network.client`
+entitlement. iOS apps don't need anything like this.
