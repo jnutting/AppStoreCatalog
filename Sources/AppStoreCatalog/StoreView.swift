@@ -70,11 +70,18 @@ class StoreViewController: PlatformViewController {
         let params = [SKStoreProductParameterITunesItemIdentifier: productIdentifier]
 
         storeController.loadProduct(withParameters: params) { success, error in
-            if let error = error as? SKError {
-                Task { @MainActor in
-                    self.platformDismiss()
-                    self.coordinator.productViewControllerDidFail(storeController, error: error)
-                }
+            guard !success || error != nil else { return }
+
+            // macOS reports failures in other domains (e.g. SKUIMacErrorDomain) rather than as
+            // SKError, so wrap anything else in one; otherwise the failure would go unhandled,
+            // leaving the empty store sheet up and the catalog blocked behind it.
+            let skError = (error as? SKError)
+                ?? SKError(.unknown, userInfo: error.map { [NSUnderlyingErrorKey: $0] } ?? [:])
+            Task { @MainActor in
+                self.platformDismiss()
+                // Make sure a load that fails before viewDidAppear doesn't get presented later.
+                self.storeController = nil
+                self.coordinator.productViewControllerDidFail(storeController, error: skError)
             }
         }
     }
@@ -97,7 +104,11 @@ class StoreViewController: PlatformViewController {
     }
     
     func platformDismiss() {
-        self.dismiss(self)
+        // Unlike UIKit's dismiss(animated:), AppKit's dismiss(_:) dismisses the controller
+        // that's passed in, so it has to be the presented store controller, not self.
+        guard let storeController,
+              presentedViewControllers?.contains(storeController) == true else { return }
+        dismiss(storeController)
     }
 #endif
 }
@@ -112,6 +123,11 @@ class StoreViewCoordinator: NSObject, SKStoreProductViewControllerDelegate {
     }
     
     func productViewControllerDidFinish(_ viewController: SKStoreProductViewController) {
+#if os(macOS)
+        // The delegate is responsible for dismissing the store page. On iOS, removing the
+        // hosting StoreView takes care of it, but an AppKit sheet must be dismissed explicitly.
+        viewController.presentingViewController?.dismiss(viewController)
+#endif
         storePresentationErrorHandler(nil)
     }
 

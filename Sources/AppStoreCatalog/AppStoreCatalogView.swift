@@ -32,6 +32,31 @@ public struct AppStoreCatalogView: View {
 
     @State private var vm = ViewModel()
     @Environment(\.dismiss) var dismiss
+#if os(iOS)
+    /// The top safe-area inset outside the navigation bar (i.e. just the status bar).
+    @State private var topInsetOutsideNavigationBar: CGFloat = 0
+    /// The first group's title's frame, relative to the top of that group.
+    @State private var firstTitleFrame: CGRect?
+    /// The scroll view's height, used to size the fills beyond the first and last groups.
+    @State private var scrollViewHeight: CGFloat = 0
+
+    /// Distance from the top of the navigation bar to the vertical center of its buttons.
+    /// Bar buttons are drawn natively, so SwiftUI can't measure them; this is the center of
+    /// the standard 44pt bar content height, which also holds for the taller iOS 26 bar.
+    private static let barButtonCenterOffset: CGFloat = 22
+
+    /// How far down the scroll content starts. Normally that's just below the status bar,
+    /// but if possible it's adjusted so the first group's title is vertically centered on
+    /// the close button, making them look like a single row. The title text itself is
+    /// never pushed up under the status bar, though the group's top edge may be.
+    private var contentTopPadding: CGFloat {
+        guard enableCloseButton else { return 0 }
+        guard let firstTitleFrame else { return topInsetOutsideNavigationBar }
+        let closeButtonMidY = topInsetOutsideNavigationBar + Self.barButtonCenterOffset
+        let aligned = closeButtonMidY - firstTitleFrame.midY
+        return max(topInsetOutsideNavigationBar - firstTitleFrame.minY, aligned)
+    }
+#endif
 
     /// AppStoreCatalog initializer
     /// - Parameters:
@@ -47,19 +72,80 @@ public struct AppStoreCatalogView: View {
     }
 
     public var body: some View {
-        let showCloseButton = vm.selectedProduct == nil
-        
-        ZStack {
-            VStack {
-                ScrollView {
-                    ForEach (catalog.productGroups) { group in
-                        ProductGroupView(group: group)
-                            .environment(vm)
-                            .cornerRadius(16)
-                    }
+        Group {
+            if enableCloseButton {
+                // A toolbar needs a navigation container to appear in, so provide one.
+                NavigationStack {
+                    catalogContent
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                closeButton
+                            }
+                        }
+#if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+#endif
                 }
-                Spacer()
+#if os(iOS)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.safeAreaInsets.top
+                } action: { newValue in
+                    topInsetOutsideNavigationBar = newValue
+                }
+#endif
+            } else {
+                catalogContent
             }
+        }
+#if os(macOS)
+        // Mac windows and sheets size themselves to the content's ideal size, which for a
+        // ScrollView is tiny. Give the view a reasonable minimum and ideal size instead.
+        .frame(minWidth: 360, idealWidth: 960, minHeight: 400, idealHeight: 700)
+#endif
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        Group {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                Button(role: .close) {
+                    dismiss()
+                }
+            } else {
+                Button {
+                    dismiss()
+                } label: {
+                    Label("Close", systemImage: "xmark")
+                }
+            }
+        }
+        .disabled(vm.selectedProduct != nil)
+#if os(macOS)
+        .keyboardShortcut(.cancelAction)
+#endif
+    }
+
+    private var catalogContent: some View {
+        ZStack {
+            // The ScrollView must not be wrapped in a stack with anything below it, or it
+            // can't extend under the bottom safe area (the home indicator), leaving a blank bar.
+            ScrollView {
+                ForEach (catalog.productGroups) { group in
+                    productGroupView(for: group)
+                }
+            }
+#if os(iOS)
+            // The navigation bar holds nothing but the close button, so rather than
+            // pushing all the content down below it, let the content start near the top
+            // and scroll underneath the (transparent) bar.
+            .safeAreaPadding(.top, contentTopPadding)
+            // Measured inside ignoresSafeArea, so this is the scroll view's full height.
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { newValue in
+                scrollViewHeight = newValue
+            }
+            .ignoresSafeArea(.container, edges: enableCloseButton ? .top : [])
+#endif
 
             if let selectedProduct = vm.selectedProduct {
                 StoreView(productIdentifier: selectedProduct.identifier) { error in
@@ -70,20 +156,40 @@ public struct AppStoreCatalogView: View {
                     vm.selectedProduct = nil
                 }
             }
-            
-            if (enableCloseButton) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle")
-                        .imageScale(.large)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(8)
-                .opacity(showCloseButton ? 1 : 0)
-                .animation(.default, value: showCloseButton)
-            }
         }
+    }
+
+    private func productGroupView(for group: ProductGroup) -> some View {
+        let isFirst = group.id == catalog.productGroups.first?.id
+        let isLast = group.id == catalog.productGroups.last?.id
+#if os(iOS)
+        let onTitleFrameChange: ((CGRect) -> Void)? = isFirst ? { firstTitleFrame = $0 } : nil
+#else
+        let onTitleFrameChange: ((CGRect) -> Void)? = nil
+#endif
+        return ProductGroupView(group: group, onTitleFrameChange: onTitleFrameChange)
+            .environment(vm)
+            .cornerRadius(16)
+#if os(iOS)
+            // Extend the GroupBox color above the first group and below the last one, filling
+            // the space behind the status bar, below short content, and revealed by bouncing.
+            // Each fill is a viewport tall, and overlaps the group by the corner radius so the
+            // rounded corners at the edges don't show the background through.
+            .background(alignment: .top) {
+                if isFirst {
+                    Color(UIColor.secondarySystemBackground)
+                        .frame(height: scrollViewHeight)
+                        .offset(y: 16 - scrollViewHeight)
+                }
+            }
+            .background(alignment: .bottom) {
+                if isLast {
+                    Color(UIColor.secondarySystemBackground)
+                        .frame(height: scrollViewHeight)
+                        .offset(y: scrollViewHeight - 16)
+                }
+            }
+#endif
     }
 }
 

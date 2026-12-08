@@ -10,16 +10,27 @@ import SwiftUI
 #if canImport(UIKit)
 let backgroundColor = Color(UIColor.systemBackground)
 #elseif canImport(AppKit)
-let backgroundColor = Color(NSColor.windowBackgroundColor)
+// windowBackgroundColor is nearly identical to a GroupBox's fill on macOS, so the cells
+// wouldn't stand out; controlBackgroundColor is white (or dark gray in Dark Mode), like iOS.
+let backgroundColor = Color(NSColor.controlBackgroundColor)
 #endif
 
 struct ProductGroupView: View {
     let group: ProductGroup
-    
+    /// Called with the frame of the title, relative to the top of this view.
+    var onTitleFrameChange: ((CGRect) -> Void)? = nil
+
+    nonisolated private static let coordinateSpaceName = "ProductGroupView"
+
     var body: some View {
         GroupBox {
             Text(group.title)
                 .font(.title)
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(Self.coordinateSpaceName))
+                } action: { newValue in
+                    onTitleFrameChange?(newValue)
+                }
             LazyVGrid(columns: [.init(.adaptive(minimum: 300, maximum: 600), spacing: 8)],
                       spacing: 8) {
                 ForEach(group.products) { product in
@@ -29,6 +40,7 @@ struct ProductGroupView: View {
                 }
             }
         }
+        .coordinateSpace(.named(Self.coordinateSpaceName))
     }
 }
 

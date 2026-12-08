@@ -55,25 +55,26 @@ struct ProductView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 
-                Group {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(errorFillColor)
-                        .stroke(
-                            errorStrokeColor,
-                            style: errorStrokeStyle
-                        )
-                    
-                    Text("No product with the identifier \"\(product.identifier)\" could be found on the App Store.")
-                        .foregroundStyle(.white)
-                        .font(.callout)
-                        .padding(16)
+                // Only included on failure (rather than faded out with opacity), so the
+                // error text isn't in the accessibility tree for VoiceOver to read otherwise.
+                if storeKitFailure {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(errorFillColor)
+                            .stroke(
+                                errorStrokeColor,
+                                style: errorStrokeStyle
+                            )
+
+                        Text("No product with the identifier \"\(product.identifier)\" could be found on the App Store.")
+                            .foregroundStyle(.white)
+                            .font(.callout)
+                            .padding(16)
+                    }
+                    .transition(.scale(scale: 1.2).combined(with: .opacity))
                 }
-                .opacity(storeKitFailure ? 1 : 0)
-                .animation(.snappy, value: storeKitFailure)
-                .scaleEffect(storeKitFailure ? CGSize(width: 1.0, height: 1.0) : .init(width: 1.2, height: 1.2))
-                .animation(.snappy, value: storeKitFailure)
-                
             }
+            .animation(.snappy, value: storeKitFailure)
             .frame(maxHeight: 120)
             
         }
