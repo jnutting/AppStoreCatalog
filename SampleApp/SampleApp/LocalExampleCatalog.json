@@ -1,0 +1,28 @@
+{ "productGroups" : [
+{   "title" : "Local Games",
+    "products" : [
+        {
+            "name" : "FlippyBit",
+            "details" : "This entry comes from LocalExampleCatalog.json, bundled in the app.",
+            "identifier" : "825459863",
+            "imageURL" : "https://rebisoft.com/appicons/flippybit512.png"
+        },
+        {
+            "name" : "Pits of Death",
+            "details" : "This entry comes from LocalExampleCatalog.json, bundled in the app.",
+            "identifier" : "989109750",
+            "imageURL" : "https://rebisoft.com/appicons/PitsOfDeathIcon128.png"
+        },
+    ]
+},
+{   "title" : "Local Other Apps",
+    "products" : [
+        {
+            "name" : "Goldy",
+            "details" : "This entry comes from LocalExampleCatalog.json, bundled in the app.",
+            "identifier" : "417317449",
+            "imageURL" : "https://rebisoft.com/_Media/screen_shot_2011-08-19_at_med.png"
+        },
+    ]
+},
+]}

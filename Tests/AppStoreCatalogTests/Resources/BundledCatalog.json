@@ -1,0 +1,12 @@
+{ "productGroups" : [
+    {   "title" : "Bundled Games",
+        "products" : [
+            {
+                "name" : "FlippyBit",
+                "details" : "Party like it's 1979! Flippy Bit takes the great action of early 2014, and makes it look like it's on an old Atari.",
+                "identifier" : "825459863",
+                "imageURL" : "https://rebisoft.com/appicons/flippybit512.png"
+            }
+        ]
+    }
+]}

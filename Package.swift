@@ -22,7 +22,8 @@ let package = Package(
             resources: [.process("Resources")]),
         .testTarget(
             name: "AppStoreCatalogTests",
-            dependencies: ["AppStoreCatalog"]
+            dependencies: ["AppStoreCatalog"],
+            resources: [.process("Resources")]
         ),
     ]
 )

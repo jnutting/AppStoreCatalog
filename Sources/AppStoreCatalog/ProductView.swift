@@ -63,7 +63,7 @@ struct ProductView: View {
                             style: errorStrokeStyle
                         )
                     
-                    Text("A product with the identifier \"\(product.identifier)\" couldn't be found on the App Store.")
+                    Text("No product with the identifier \"\(product.identifier)\" could be found on the App Store.")
                         .foregroundStyle(.white)
                         .font(.callout)
                         .padding(16)

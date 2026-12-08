@@ -58,7 +58,7 @@ Here's the iPhone layout, presented with `.sheet()`:
 Here's the iPad layout, presented with `.fullScreenCover()`:
 ![screenshot](https://raw.githubusercontent.com/jnutting/AppStoreCatalog/refs/heads/main/Screens/iPad-screenshot.png)
 
-Usage:
+Setup:
 -----
 
 Start off by importing this SPM package into your project in the usual way,
@@ -104,8 +104,9 @@ to you.
 ]}
 ```
 
-In your application, import this framework into the view where you want to
-display it:
+## Very basic usage: 
+
+In your application, import this framework into the view where you want to display it:
 
 ```
 import AppStoreCatalog
@@ -113,10 +114,15 @@ import AppStoreCatalog
 
 Prepare the catalog data somewhere:
 ```
-    // In production code, please do better than just "try!" as shown in this
-    // snippet! 
-    let data = try! Data(contentsOf: Bundle.main.url(forResource: "ExampleCatalog",
-                                                     withExtension: "json")!)
+    // In production code, you should probably do better than using "try!"
+    // and force-unwrapping! This snippet just shows the general outline. 
+    let data = try! Data(
+        contentsOf: Bundle.main.url(
+            forResource: "ExampleCatalog",
+            withExtension: "json"
+        )!
+    )
+    
     // ... or ...
     let url = URL(string: "https://sample.com/all_products.json")!
     let (data, response) = try await URLSession.shared.data(from: url)
@@ -124,11 +130,65 @@ Prepare the catalog data somewhere:
     let catalog = try! AppStoreCatalog(data: data) 
 ```
 
-When you want to display the view, do something like this. The closure is
-optional; If it's provided, it will be called any time StoreKit fails to show
-a product page.
+## Better Usage: Load a remote catalog, with a bundled fallback
+
+A common setup is to host the catalog on a server, so you can update it at any
+time, while also bundling a copy in the app for when the network isn't
+available. AppStoreCatalog can handle this for you. Each successfully fetched
+remote catalog is saved in the session's `URLCache`, and that saved copy is
+preferred over the bundled one when the network can't be reached.
+
+The easiest option is a single async call. It tries the remote URL first, then
+the last saved remote copy, then the bundled resource:
+
 ```
-    // assuming the existence of `@State var presentingSheet`...
+let catalog = try await AppStoreCatalog.load(
+    from: "https://sample.com/all_products.json",
+    fallbackResource: "ExampleCatalog",   // ExampleCatalog.json in Bundle.main; nil for none
+    excluding: "1234567890"               // e.g. the current app's own App Store identifier
+)
+```
+
+To show something right away and update when the network responds, iterate
+`updates(...)` instead. It first yields the saved remote copy (or the bundled
+resource), then the fresh remote catalog when it arrives. If the remote fetch
+fails, the loop throws after delivering the local value:
+
+```
+@State private var catalog: AppStoreCatalog?
+
+    .task {
+        do {
+            for try await latest in AppStoreCatalog.updates(
+                from: "https://sample.com/all_products.json",
+                fallbackResource: "ExampleCatalog",
+                excluding: "1234567890"
+            ) {
+                catalog = latest
+            }
+        } catch {
+            print("Couldn't fetch the remote catalog: \(error)")
+        }
+    }
+```
+
+Both functions also accept:
+
+- `in:` — the `Bundle` containing the fallback resource (default `Bundle.main`)
+- `session:` — the `URLSession` to fetch with, e.g. one with authentication
+  configured (default `URLSession.shared`). Its configuration's `urlCache`
+  holds the saved copy.
+- `cachePolicy:` — `.fallback` (the default) saves the remote catalog and falls
+  back to that saved copy. `.disabled` never reads or writes the cache.
+
+## Displaying the catalog
+
+Whatever method you use to create your AppStoreCatalog instance, when you want
+to display the view, do something like this. The closure is optional; If it's provided,
+it will be called any time StoreKit fails to show a product page.
+
+```
+    // assuming the existence of `@State var presentingSheet: Bool`...
     .sheet(isPresented: $presentingSheet) {
         AppStoreCatalogView(catalog: catalog) { identifier, error in
             print("AppStoreCatalogView failed to show App Store view for product \(identifier):\n\(error.localizedDescription)")
@@ -156,7 +216,6 @@ running in the Simulator, so you'll see the failure message for every product.
 Run on a device to see it actually work.
 
 AppStoreCatalog builds and runs on macOS, but it doesn't seem to function quite
-correctly as of yet, probably due to the maintainer's lack of experience with
-the macOS incarnation of SwiftUI. This may be fixed in the future, but for now,
-consider the macOS support here "experimental". Pull requests to improve this,
-or any other aspect of this package, are welcome!
+correctly as of yet. This may be fixed in the future, but for now, consider the 
+macOS support here "experimental". Pull requests to improve this, or any other 
+aspect of this package, are welcome!
