@@ -11,12 +11,22 @@ import SwiftUI
 @Observable class ViewModel {
     var selectedProduct: Product? = nil
     var failedProducts = Set<Product>()
+    /// Products whose cells have been expanded to show all of their text.
+    var expandedProducts = Set<Product.ID>()
+
+    func toggleExpanded(_ product: Product) {
+        if expandedProducts.contains(product.id) {
+            expandedProducts.remove(product.id)
+        } else {
+            expandedProducts.insert(product.id)
+        }
+    }
 }
 
 /**
  A view that shows the contents of an ``AppStoreCatalog`` in a vertically scrolling grid, and lets the user tap one to open a corresponding App Store page using StoreKit.
  
- On narrow screens such as an iPhone, `AppStoreCatalogView` will show a single-column grid, but the view will adapt to show more columns on wider screens, or in a wider Mac window.
+ On narrow screens such as an iPhone, `AppStoreCatalogView` will show a single-column grid, but the view will adapt to show more columns on wider screens, or in a wider Mac window. It never shows more columns than the largest product group has products, and cells don't stretch beyond a comfortable width, so a small catalog stays compact and centered.
 
  Depending on how this view is displayed in an app, it may or may not be desirable to have a close button to dismiss it. This can be enabled with the `enableCloseButton` parameter, which puts a close button in the toolbar. To provide that toolbar, the view wraps its content in a `NavigationStack`, so don't enable the close button when pushing this view onto an existing navigation stack (where the Back button serves that purpose anyway).
 
@@ -55,6 +65,22 @@ public struct AppStoreCatalogView: View {
         let closeButtonMidY = topInsetOutsideNavigationBar + Self.barButtonCenterOffset
         let aligned = closeButtonMidY - firstTitleFrame.midY
         return max(topInsetOutsideNavigationBar - firstTitleFrame.minY, aligned)
+    }
+#endif
+#if os(macOS)
+    /// The height of all the groups, used so a short catalog doesn't get a needlessly tall sheet or window.
+    @State private var contentHeight: CGFloat = 0
+
+    /// Room for the group boxes' insets around the grid.
+    private static let groupChromeWidth: CGFloat = 48
+    private static let defaultIdealHeight: CGFloat = 700
+
+    private var idealWidth: CGFloat {
+        GridMetrics.idealGridWidth(maxItemsPerGroup: catalog.maxProductsPerGroup) + Self.groupChromeWidth
+    }
+
+    private var idealHeight: CGFloat {
+        contentHeight > 0 ? min(contentHeight, Self.defaultIdealHeight) : Self.defaultIdealHeight
     }
 #endif
 
@@ -99,8 +125,12 @@ public struct AppStoreCatalogView: View {
         }
 #if os(macOS)
         // Mac windows and sheets size themselves to the content's ideal size, which for a
-        // ScrollView is tiny. Give the view a reasonable minimum and ideal size instead.
-        .frame(minWidth: 360, idealWidth: 960, minHeight: 400, idealHeight: 700)
+        // ScrollView is tiny. Instead, ideally fit the useful number of columns, and the
+        // content's height up to a limit.
+        .frame(minWidth: 360,
+               idealWidth: idealWidth,
+               minHeight: min(400, idealHeight),
+               idealHeight: idealHeight)
         .macOSFittedSheetSizing()
 #endif
     }
@@ -130,9 +160,18 @@ public struct AppStoreCatalogView: View {
             // The ScrollView must not be wrapped in a stack with anything below it, or it
             // can't extend under the bottom safe area (the home indicator), leaving a blank bar.
             ScrollView {
-                ForEach (catalog.productGroups) { group in
-                    productGroupView(for: group)
+                VStack {
+                    ForEach (catalog.productGroups) { group in
+                        productGroupView(for: group)
+                    }
                 }
+#if os(macOS)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { newValue in
+                    contentHeight = newValue
+                }
+#endif
             }
 #if os(iOS)
             // The navigation bar holds nothing but the close button, so rather than
@@ -168,7 +207,9 @@ public struct AppStoreCatalogView: View {
 #else
         let onTitleFrameChange: ((CGRect) -> Void)? = nil
 #endif
-        return ProductGroupView(group: group, onTitleFrameChange: onTitleFrameChange)
+        return ProductGroupView(group: group,
+                                maxItemsPerGroup: catalog.maxProductsPerGroup,
+                                onTitleFrameChange: onTitleFrameChange)
             .environment(vm)
             .cornerRadius(16)
 #if os(iOS)
@@ -210,31 +251,108 @@ private extension View {
 }
 #endif
 
-#Preview("Portrait Light") {
-    let catalog = try! AppStoreCatalog(data: PreviewData.jsonData)
-    AppStoreCatalogView(catalog: catalog)
-        .environment(ViewModel())
-        .preferredColorScheme(.light)
+// Previews. #Preview can't choose a device, so the iPhone and iPad previews use fixed layouts
+// matching those devices' screen sizes, and render on any iOS canvas device. The Mac previews
+// appear when the canvas targets My Mac. All the catalogs come from PreviewData.
+
+#if DEBUG
+#if os(iOS)
+private enum PreviewSize {
+    static let iPhonePortrait = (width: 393.0, height: 852.0)
+    static let iPadPortrait = (width: 820.0, height: 1180.0)
 }
 
-#Preview("Landscape Light", traits: .landscapeLeft) {
-    let catalog = try! AppStoreCatalog(data: PreviewData.jsonData)
-    AppStoreCatalogView(catalog: catalog)
-        .environment(ViewModel())
-        .preferredColorScheme(.light)
+#Preview("iPhone – Snapshot",
+         traits: .fixedLayout(width: PreviewSize.iPhonePortrait.width, height: PreviewSize.iPhonePortrait.height)) {
+    AppStoreCatalogView(catalog: PreviewData.snapshot)
 }
 
-#Preview("Portrait Dark") {
-    let catalog = try! AppStoreCatalog(data: PreviewData.jsonData)
-    AppStoreCatalogView(catalog: catalog)
-        .environment(ViewModel())
+#Preview("iPhone – Enriched",
+         traits: .fixedLayout(width: PreviewSize.iPhonePortrait.width, height: PreviewSize.iPhonePortrait.height)) {
+    AppStoreCatalogView(catalog: PreviewData.enriched)
+}
+
+#Preview("iPhone – Landscape Mixed",
+         traits: .fixedLayout(width: PreviewSize.iPhonePortrait.height, height: PreviewSize.iPhonePortrait.width)) {
+    AppStoreCatalogView(catalog: PreviewData.mixed)
+}
+
+#Preview("iPhone – Accessibility XXXL",
+         traits: .fixedLayout(width: PreviewSize.iPhonePortrait.width, height: PreviewSize.iPhonePortrait.height)) {
+    AppStoreCatalogView(catalog: PreviewData.enriched)
+        .dynamicTypeSize(.accessibility3)
+}
+
+#Preview("iPhone – Dark Enriched",
+         traits: .fixedLayout(width: PreviewSize.iPhonePortrait.width, height: PreviewSize.iPhonePortrait.height)) {
+    AppStoreCatalogView(catalog: PreviewData.enriched)
         .preferredColorScheme(.dark)
 }
 
-#Preview("Landscape Dark", traits: .landscapeLeft) {
-    let catalog = try! AppStoreCatalog(data: PreviewData.jsonData)
-    AppStoreCatalogView(catalog: catalog)
-        .environment(ViewModel())
+#Preview("iPad – Landscape Snapshot",
+         traits: .fixedLayout(width: PreviewSize.iPadPortrait.height, height: PreviewSize.iPadPortrait.width)) {
+    AppStoreCatalogView(catalog: PreviewData.snapshot)
+}
+
+#Preview("iPad – Landscape Two Per Group",
+         traits: .fixedLayout(width: PreviewSize.iPadPortrait.height, height: PreviewSize.iPadPortrait.width)) {
+    AppStoreCatalogView(catalog: PreviewData.twoPerGroup)
+}
+
+#Preview("iPad – Landscape One Per Group",
+         traits: .fixedLayout(width: PreviewSize.iPadPortrait.height, height: PreviewSize.iPadPortrait.width)) {
+    AppStoreCatalogView(catalog: PreviewData.onePerGroup)
+}
+
+#Preview("iPad – Portrait Mixed",
+         traits: .fixedLayout(width: PreviewSize.iPadPortrait.width, height: PreviewSize.iPadPortrait.height)) {
+    AppStoreCatalogView(catalog: PreviewData.mixed)
+}
+
+#Preview("iPad – Close Button Enriched",
+         traits: .fixedLayout(width: PreviewSize.iPadPortrait.height, height: PreviewSize.iPadPortrait.width)) {
+    AppStoreCatalogView(catalog: PreviewData.enriched, enableCloseButton: true)
+}
+
+/// Live preview for trying the More/Less chevrons (each row animates to its tallest cell)
+/// and the link buttons. Tapping a product reaches StoreKit, which fails in previews just
+/// as it does in the Simulator.
+#Preview("iPad – Interactive Mixed",
+         traits: .fixedLayout(width: PreviewSize.iPadPortrait.height, height: PreviewSize.iPadPortrait.width)) {
+    AppStoreCatalogView(catalog: PreviewData.mixed)
+}
+#endif
+
+#if os(macOS)
+// The fitted previews use the view's ideal size, which is what a window or a
+// `.fitted` sheet starts at.
+#Preview("Mac – Fitted Snapshot", traits: .sizeThatFitsLayout) {
+    AppStoreCatalogView(catalog: PreviewData.snapshot)
+        .fixedSize()
+}
+
+#Preview("Mac – Fitted Two Per Group", traits: .sizeThatFitsLayout) {
+    AppStoreCatalogView(catalog: PreviewData.twoPerGroup)
+        .fixedSize()
+}
+
+#Preview("Mac – Fitted One Per Group", traits: .sizeThatFitsLayout) {
+    AppStoreCatalogView(catalog: PreviewData.onePerGroup)
+        .fixedSize()
+}
+
+#Preview("Mac – Wide Window Enriched", traits: .fixedLayout(width: 1400, height: 800)) {
+    AppStoreCatalogView(catalog: PreviewData.enriched)
+}
+
+#Preview("Mac – Narrow Window Mixed", traits: .fixedLayout(width: 500, height: 700)) {
+    AppStoreCatalogView(catalog: PreviewData.mixed)
+}
+
+#Preview("Mac – Dark Close Button Mixed", traits: .fixedLayout(width: 1000, height: 700)) {
+    AppStoreCatalogView(catalog: PreviewData.mixed, enableCloseButton: true)
         .preferredColorScheme(.dark)
 }
+#endif
+#endif
 

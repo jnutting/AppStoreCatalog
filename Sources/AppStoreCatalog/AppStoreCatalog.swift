@@ -26,7 +26,8 @@ import Foundation
                  "name" : "Scribattle",
                  "details" : "Put your finger-flicking abilities to the test in this all-but-forgotten 2009 App Store hit game!",
                  "identifier" : "301618970",
-                 "imageURL" : "https://rebisoft.com/appicons/scribattle100.png"
+                 "imageURL" : "https://rebisoft.com/appicons/scribattle100.png",
+                 "externalUrl" : "https://rebisoft.com/software/scribattle.html"
              },
          ]
      },
@@ -42,6 +43,8 @@ import Foundation
      },
  ]}
  ```
+
+ Each product may also include an optional `externalUrl`, such as a marketing page for the app. When it's present, the product's cell shows a link button in its upper right corner that opens the page in the user's browser.
 
  An optional parameter allows you to omit one item from the catalog. This lets you e.g. host a single JSON resource somewhere containing a catalog of all your apps, and have the resulting catalog exclude the app it's running in by passing in the app's own identifier.
 
@@ -73,5 +76,15 @@ public struct AppStoreCatalog: Sendable {
         guard !productGroups.isEmpty else {
             throw DataError.emptyProductGroups
         }
+    }
+
+    /// Creates a catalog directly from product groups, e.g. for previews and tests.
+    init(productGroups: [ProductGroup]) {
+        self.productGroups = productGroups
+    }
+
+    /// The number of products in the largest group. The grid never shows more columns than this.
+    var maxProductsPerGroup: Int {
+        productGroups.map(\.products.count).max() ?? 1
     }
 }

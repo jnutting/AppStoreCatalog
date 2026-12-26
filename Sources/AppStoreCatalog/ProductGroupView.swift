@@ -17,6 +17,10 @@ let backgroundColor = Color(NSColor.controlBackgroundColor)
 
 struct ProductGroupView: View {
     let group: ProductGroup
+    /// The product count of the catalog's largest group, which limits the number of columns.
+    /// Every group in a catalog should get the same value, so their columns line up. If `nil`,
+    /// this group's own product count is used.
+    var maxItemsPerGroup: Int? = nil
     /// Called with the frame of the title, relative to the top of this view.
     var onTitleFrameChange: ((CGRect) -> Void)? = nil
 
@@ -24,43 +28,47 @@ struct ProductGroupView: View {
 
     var body: some View {
         GroupBox {
-            Text(group.title)
-                .font(.title)
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named(Self.coordinateSpaceName))
-                } action: { newValue in
-                    onTitleFrameChange?(newValue)
-                }
-            LazyVGrid(columns: [.init(.adaptive(minimum: 300, maximum: 600), spacing: 8)],
-                      spacing: 8) {
-                ForEach(group.products) { product in
-                    ProductView(product: product)
-                        .background(backgroundColor)
-                        .cornerRadius(16)
+            // The title lines up with the grid's leading edge, and the two are centered
+            // together when the grid is narrower than the group box.
+            VStack(alignment: .leading) {
+                Text(group.title)
+                    .font(.title)
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .named(Self.coordinateSpaceName))
+                    } action: { newValue in
+                        onTitleFrameChange?(newValue)
+                    }
+                ProductGridLayout(maxItemsPerGroup: maxItemsPerGroup ?? group.products.count) {
+                    ForEach(group.products) { product in
+                        ProductView(product: product)
+                            // Fill the row, so every cell in a row matches the tallest one.
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            .background(backgroundColor)
+                            .cornerRadius(16)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity)
         }
         .coordinateSpace(.named(Self.coordinateSpaceName))
     }
 }
 
-#Preview("Portrait Light") {
-    ProductGroupView(group: PreviewData.productGroup)
+#if DEBUG
+#Preview("Mixed group", traits: .fixedLayout(width: 1180, height: 820)) {
+    ProductGroupView(group: PreviewData.mixed.productGroups[0])
         .environment(ViewModel())
-        .preferredColorScheme(.light)
 }
-#Preview("Landscape Light", traits: .landscapeLeft) {
-    ProductGroupView(group: PreviewData.productGroup)
-        .environment(ViewModel())
-        .preferredColorScheme(.light)
+
+#Preview("Mixed group, two expanded", traits: .fixedLayout(width: 1180, height: 820)) {
+    let group = PreviewData.mixed.productGroups[0]
+    ProductGroupView(group: group)
+        .environment(PreviewData.viewModel(expanding: [group.products[0], group.products[2]]))
 }
-#Preview("Portrait Dark") {
-    ProductGroupView(group: PreviewData.productGroup)
-        .environment(ViewModel())
-        .preferredColorScheme(.dark)
-}
-#Preview("Landscape Dark", traits: .landscapeLeft) {
-    ProductGroupView(group: PreviewData.productGroup)
+
+#Preview("Mixed group, dark", traits: .fixedLayout(width: 820, height: 1180)) {
+    ProductGroupView(group: PreviewData.mixed.productGroups[1])
         .environment(ViewModel())
         .preferredColorScheme(.dark)
 }
+#endif

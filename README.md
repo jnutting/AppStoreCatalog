@@ -9,7 +9,10 @@ a scrolling grid. By tapping on a product, the user is taken to a page where
 they can see more info about the app, and optionally purchase it using
 `SKStoreProductViewController`. In a narrow space like an iPhone, the grid is
 shown as a single column. In a wider space such as an iPad or a Mac window, it
-will expand to more columns.
+will expand to more columns, but never more than the largest group needs, and
+cells don't stretch beyond a comfortable width. Each product's description flows
+around its icon; long descriptions (or large Dynamic Type sizes) start out
+collapsed, and the user can expand them with a chevron button.
 
 This project is a SwiftUI rewrite/replacement of an older package called 
 [MultiProductViewer](https://github.com/jnutting/MultiProductViewer).
@@ -70,6 +73,11 @@ as URLs will be sized to fit a screen size of a 100-point square. Most screens
 in use on modern devices have a pixel density of at least two pixels per point,
 so it's recommended to use images that are roughly 200x200.
 
+Each product can also have an optional `externalUrl`, such as a marketing page
+for the app. When it's present, the product's cell shows a link button in its
+upper right corner, which opens the page in the user's browser. Products without
+one simply don't show the button.
+
 The JSON can be contained within your project or hosted on a server, it's up
 to you.
 
@@ -87,7 +95,8 @@ to you.
                 "name" : "Pits of Death",
                 "details" : "Find your way through a mysterious dungeon. Find the arrow and defeat the dragon before you fall into a pit!",
                 "identifier" : "989109750",
-                "imageURL" : "https://rebisoft.com/appicons/PitsOfDeathIcon128.png"
+                "imageURL" : "https://rebisoft.com/appicons/PitsOfDeathIcon128.png",
+                "externalUrl" : "https://rebisoft.com/software/pits-of-death.html"
             },
         ]
     },
