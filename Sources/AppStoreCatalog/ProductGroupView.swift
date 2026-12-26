@@ -23,6 +23,10 @@ struct ProductGroupView: View {
     var maxItemsPerGroup: Int? = nil
     /// Called with the frame of the title, relative to the top of this view.
     var onTitleFrameChange: ((CGRect) -> Void)? = nil
+    /// Extra space before the title, e.g. to keep it clear of a close button in the same row.
+    var titleLeadingInset: CGFloat = 0
+    /// Called with the title's leading edge (before `titleLeadingInset`) in global coordinates.
+    var onTitleGlobalMinXChange: ((CGFloat) -> Void)? = nil
 
     nonisolated private static let coordinateSpaceName = "ProductGroupView"
 
@@ -33,10 +37,18 @@ struct ProductGroupView: View {
             VStack(alignment: .leading) {
                 Text(group.title)
                     .font(.title)
+                    // Measured outside the inset, so the reported leading edge doesn't
+                    // move when the inset changes.
+                    .padding(.leading, titleLeadingInset)
                     .onGeometryChange(for: CGRect.self) { proxy in
                         proxy.frame(in: .named(Self.coordinateSpaceName))
                     } action: { newValue in
                         onTitleFrameChange?(newValue)
+                    }
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .global).minX
+                    } action: { newValue in
+                        onTitleGlobalMinXChange?(newValue)
                     }
                 ProductGridLayout(maxItemsPerGroup: maxItemsPerGroup ?? group.products.count) {
                     ForEach(group.products) { product in

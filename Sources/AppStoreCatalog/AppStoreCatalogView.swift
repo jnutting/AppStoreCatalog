@@ -49,11 +49,31 @@ public struct AppStoreCatalogView: View {
     @State private var firstTitleFrame: CGRect?
     /// The scroll view's height, used to size the fills beyond the first and last groups.
     @State private var scrollViewHeight: CGFloat = 0
+    /// The leading edge of the navigation bar's content (inside the safe area), in global coordinates.
+    @State private var barLeadingEdge: CGFloat = 0
+    /// The first group's title's leading edge, in global coordinates.
+    @State private var firstTitleGlobalMinX: CGFloat?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// Distance from the top of the navigation bar to the vertical center of its buttons.
     /// Bar buttons are drawn natively, so SwiftUI can't measure them; this is the center of
     /// the standard 44pt bar content height, which also holds for the taller iOS 26 bar.
     private static let barButtonCenterOffset: CGFloat = 22
+    /// The close button's width; like its height, it can't be measured.
+    private static let barButtonWidth: CGFloat = 44
+    /// Space to leave between the close button and the first group's title.
+    private static let closeButtonTitleSpacing: CGFloat = 8
+
+    /// Since the first group's title shares a row with the close button, shift the title
+    /// right if needed so the button doesn't cover it. Grids that are centered well away
+    /// from the button aren't affected.
+    private var firstTitleLeadingInset: CGFloat {
+        guard enableCloseButton, let firstTitleGlobalMinX else { return 0 }
+        // The bar insets its buttons by the standard layout margin for the size class.
+        let barMargin: CGFloat = horizontalSizeClass == .regular ? 20 : 16
+        let clearance = barLeadingEdge + barMargin + Self.barButtonWidth + Self.closeButtonTitleSpacing
+        return max(0, clearance - firstTitleGlobalMinX)
+    }
 
     /// How far down the scroll content starts. Normally that's just below the status bar,
     /// but if possible it's adjusted so the first group's title is vertically centered on
@@ -117,6 +137,11 @@ public struct AppStoreCatalogView: View {
                     proxy.safeAreaInsets.top
                 } action: { newValue in
                     topInsetOutsideNavigationBar = newValue
+                }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .global).minX + proxy.safeAreaInsets.leading
+                } action: { newValue in
+                    barLeadingEdge = newValue
                 }
 #endif
             } else {
@@ -204,12 +229,18 @@ public struct AppStoreCatalogView: View {
         let isLast = group.id == catalog.productGroups.last?.id
 #if os(iOS)
         let onTitleFrameChange: ((CGRect) -> Void)? = isFirst ? { firstTitleFrame = $0 } : nil
+        let titleLeadingInset = isFirst ? firstTitleLeadingInset : 0
+        let onTitleGlobalMinXChange: ((CGFloat) -> Void)? = isFirst && enableCloseButton ? { firstTitleGlobalMinX = $0 } : nil
 #else
         let onTitleFrameChange: ((CGRect) -> Void)? = nil
+        let titleLeadingInset: CGFloat = 0
+        let onTitleGlobalMinXChange: ((CGFloat) -> Void)? = nil
 #endif
         return ProductGroupView(group: group,
                                 maxItemsPerGroup: catalog.maxProductsPerGroup,
-                                onTitleFrameChange: onTitleFrameChange)
+                                onTitleFrameChange: onTitleFrameChange,
+                                titleLeadingInset: titleLeadingInset,
+                                onTitleGlobalMinXChange: onTitleGlobalMinXChange)
             .environment(vm)
             .cornerRadius(16)
 #if os(iOS)
